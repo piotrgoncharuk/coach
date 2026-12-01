@@ -18,7 +18,7 @@ beforeEach(async () => {
     await db.exercises.put({
       id: `uuid-${slug}`, slug, nameRu: slug === 'Plank' ? 'Планка' : slug, nameEn: slug.replace(/_/g, ' '), primaryMuscles: ['quadriceps'], secondaryMuscles: [],
       equipment: 'barbell', level: null, force: null, mechanic: null, category: 'strength', instructionsRu: [], instructionsEn: [], cuesRu: [], mistakesRu: [],
-      imageStart: null, imageEnd: null, youtubeUrl: null, defaultRestSec: 120, cautiousDefault: false, isCustom: false, ownerId: null, updatedAt: '1970-01-01T00:00:00Z', deletedAt: null,
+      imageStart: null, imageEnd: null, youtubeUrl: null, defaultRestSec: 120, cautiousDefault: false, loadMode: 'total', repsUnit: 'reps', isCustom: false, ownerId: null, updatedAt: '1970-01-01T00:00:00Z', deletedAt: null,
     })
   }
   await createStarterProgram([])

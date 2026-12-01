@@ -1,6 +1,6 @@
 import { db } from './db'
 import { alive, toPerformed } from './workout'
-import { summarizeSession, type SessionSummary } from '../domain'
+import { loadMultiplier, summarizeSession, type SessionSummary } from '../domain'
 import type { Exercise, SessionExercise, SetRow, WorkoutSession } from './models'
 
 export interface SessionCard {
@@ -21,6 +21,7 @@ export async function loadHistory(limit = 200): Promise<SessionCard[]> {
   const sets = alive(await db.sets.where('sessionExerciseId').anyOf(ses.map((s) => s.id)).toArray())
   const exercises = await db.exercises.bulkGet([...new Set(ses.map((s) => s.exerciseId))])
   const primary = Object.fromEntries(exercises.filter(Boolean).map((e) => [e!.id, e!.primaryMuscles]))
+  const modes = new Map(exercises.filter(Boolean).map((e) => [e!.id, e!.loadMode]))
   const days = await db.programDays.bulkGet([...new Set(sessions.map((s) => s.programDayId).filter(Boolean) as string[])])
   const dayName = new Map(days.filter(Boolean).map((d) => [d!.id, d!.name]))
   const seBySession = new Map<string, Set<string>>()
@@ -31,7 +32,7 @@ export async function loadHistory(limit = 200): Promise<SessionCard[]> {
     return {
       session,
       dayName: session.programDayId ? (dayName.get(session.programDayId) ?? null) : null,
-      summary: summarizeSession(own.map(toPerformed), primary, session.startedAt, session.finishedAt ?? session.startedAt),
+      summary: summarizeSession(own.map(toPerformed), primary, session.startedAt, session.finishedAt ?? session.startedAt, (id) => loadMultiplier(modes.get(id))),
       hasPr: own.some((s) => s.isPr),
     }
   })

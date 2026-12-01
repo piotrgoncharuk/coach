@@ -10,6 +10,7 @@ import {
 } from '../domain'
 import type { Proposal as ProposalRow } from './models'
 import { isCloudConfigured } from './supabase'
+import { hintsFor } from './format'
 
 // ─── ссылки на упражнения ───────────────────────────────────────────────────
 /** UUID, id открытой базы или название по-русски/по-английски → UUID. */
@@ -132,7 +133,7 @@ export async function coachSummary(days: 7 | 28): Promise<string> {
     const exs = []
     for (const se of ses) {
       const sets = alive(await db.sets.where('sessionExerciseId').equals(se.id).toArray()).sort((a, b) => a.setIndex - b.setIndex)
-      exs.push({ name: nameOf(se.exerciseId), sets: sets.map((x) => ({ weightKg: x.weightKg, reps: x.reps, rir: x.rir, type: x.type })) })
+      exs.push({ name: nameOf(se.exerciseId), suffix: hintsFor(exercises.get(se.exerciseId)).suffix, sets: sets.map((x) => ({ weightKg: x.weightKg, reps: x.reps, rir: x.rir, type: x.type })) })
     }
     summarySessions.push({ date: s.date, dayName: s.programDayId ? (dayNames.get(s.programDayId) ?? null) : null, durationMin: Math.round((Date.parse(s.finishedAt ?? s.startedAt) - Date.parse(s.startedAt)) / 60000), difficulty: s.difficulty, note: s.note, exercises: exs })
   }
@@ -154,6 +155,10 @@ export async function coachSummary(days: 7 | 28): Promise<string> {
     program: snapshot && program ? { ...snapshot, version: program.version } : null,
     nameOf,
     refOf: (id) => exercises.get(id)?.slug ?? id,
+    noteOf: (id) => {
+      const h = hintsFor(exercises.get(id))
+      return [h.weight ? `вес: ${h.weight}` : null, h.reps].filter(Boolean).join(', ') || null
+    },
     sessions: summarySessions,
     plannedGym: events.filter((e) => e.type === 'gym').length,
     volume: weeklyVolume(a.sets.filter((s) => s.date >= from && s.date <= to), a.muscles),

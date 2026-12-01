@@ -5,6 +5,14 @@ import { saveCustomExercise, useExercise } from '../../lib/exercises'
 import { Button, Card, Field } from '../../ui/components'
 import { BackHeader } from '../../ui/BackHeader'
 import { EQUIPMENT_OPTIONS } from './filters'
+import type { LoadMode, RepsUnit } from '../../domain/load'
+
+const LOAD_OPTIONS: { value: LoadMode; label: string; hint: string }[] = [
+  { value: 'total', label: 'Весь снаряд', hint: 'штанга, тренажёр, блок, одна гантель двумя руками' },
+  { value: 'pair', label: 'Две гантели', hint: 'вес одной гантели' },
+  { value: 'side', label: 'Одна рука или нога', hint: 'вес снаряда, повторы на каждую сторону' },
+  { value: 'pair_side', label: 'Две гантели, по одной ноге', hint: 'вес одной гантели, повторы на каждую ногу' },
+]
 
 export function CustomExerciseScreen() {
   const { id } = useParams()
@@ -16,6 +24,8 @@ export function CustomExerciseScreen() {
   const [equipment, setEquipment] = useState<string>('machine')
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
+  const [loadMode, setLoadMode] = useState<LoadMode>('total')
+  const [repsUnit, setRepsUnit] = useState<RepsUnit>('reps')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -25,6 +35,8 @@ export function CustomExerciseScreen() {
     setSecondary(existing.secondaryMuscles)
     setEquipment(existing.equipment ?? 'other')
     setNote(existing.instructionsRu[0] ?? '')
+    setLoadMode(existing.loadMode ?? 'total')
+    setRepsUnit(existing.repsUnit ?? 'reps')
   }, [existing])
 
   const cycle = (m: string) => {
@@ -35,7 +47,7 @@ export function CustomExerciseScreen() {
 
   async function submit() {
     setBusy(true)
-    const ex = await saveCustomExercise({ id, nameRu: name, primaryMuscles: primary, secondaryMuscles: secondary, equipment, photo, note: note.trim() || undefined })
+    const ex = await saveCustomExercise({ id, nameRu: name, primaryMuscles: primary, secondaryMuscles: secondary, equipment, photo, note: note.trim() || undefined, loadMode, repsUnit })
     setBusy(false)
     navigate(`/exercises/${ex.id}`, { replace: true })
   }
@@ -58,6 +70,23 @@ export function CustomExerciseScreen() {
                 ))}
               </div>
             </div>
+          </div>
+        </Card>
+        <Card>
+          <h2 className="mb-2 font-semibold">Как записывать</h2>
+          <div className="space-y-1.5">
+            {LOAD_OPTIONS.map((o) => (
+              <button key={o.value} aria-pressed={loadMode === o.value} onClick={() => setLoadMode(o.value)}
+                className={`block min-h-touch w-full rounded-card px-3 py-2 text-left text-sm ${loadMode === o.value ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'bg-raised text-fg-2'}`}>
+                <span className="font-semibold">{o.label}</span> <span className="text-fg-3">— {o.hint}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex gap-1.5">
+            {([['reps', 'Повторы'], ['sec', 'Секунды']] as const).map(([v, l]) => (
+              <button key={v} aria-pressed={repsUnit === v} onClick={() => setRepsUnit(v)}
+                className={`h-10 flex-1 rounded-full text-sm ${repsUnit === v ? 'bg-accent-soft font-semibold text-accent ring-1 ring-accent' : 'bg-raised text-fg-2'}`}>{l}</button>
+            ))}
           </div>
         </Card>
         <Card>

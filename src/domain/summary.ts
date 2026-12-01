@@ -9,7 +9,7 @@ export interface SummarySession {
   durationMin: number
   difficulty: number | null
   note: string | null
-  exercises: { name: string; sets: { weightKg: number; reps: number; rir: number | null; type: string }[] }[]
+  exercises: { name: string; suffix?: string; sets: { weightKg: number; reps: number; rir: number | null; type: string }[] }[]
 }
 
 export interface SummaryInput {
@@ -20,6 +20,8 @@ export interface SummaryInput {
   nameOf: (exerciseId: string) => string
   /** Короткая ссылка для правок: id открытой базы, а для своих упражнений — UUID. */
   refOf: (exerciseId: string) => string
+  /** Как читать вес и повторы: «вес одной гантели, повторы на каждую руку». */
+  noteOf?: (exerciseId: string) => string | null
   sessions: SummarySession[]
   plannedGym: number
   volume: Record<MuscleGroup, number>
@@ -56,7 +58,10 @@ export function buildCoachSummary(d: SummaryInput): string {
     L.push(`«${d.program.name}», версия ${d.program.version}.`)
     d.program.days.forEach((day, i) => {
       L.push(`${i + 1}. ${day.name}${day.heavyLegs ? ' (тяжёлые ноги)' : ''}:`)
-      for (const e of day.exercises) L.push(`   - ${d.nameOf(e.exercise)} [${d.refOf(e.exercise)}]: ${describeTargets(e)}`)
+      for (const e of day.exercises) {
+        const note = d.noteOf?.(e.exercise)
+        L.push(`   - ${d.nameOf(e.exercise)} [${d.refOf(e.exercise)}]: ${describeTargets(e)}${note ? ` (${note})` : ''}`)
+      }
     })
   }
 
@@ -67,10 +72,11 @@ export function buildCoachSummary(d: SummaryInput): string {
     for (const e of s.exercises) {
       const work = e.sets.filter((x) => x.type !== 'warmup')
       if (!work.length) continue
-      L.push(`   - ${e.name}: ${work.map((x) => `${fmtKg(x.weightKg)}×${x.reps}${x.rir !== null ? ` RIR${x.rir}` : ''}${x.type === 'failure' ? ' отказ' : x.type === 'drop' ? ' дроп' : ''}`).join(', ')}`)
+      L.push(`   - ${e.name}: ${work.map((x) => `${fmtKg(x.weightKg)}×${x.reps}${e.suffix ?? ''}${x.rir !== null ? ` RIR${x.rir}` : ''}${x.type === 'failure' ? ' отказ' : x.type === 'drop' ? ' дроп' : ''}`).join(', ')}`)
     }
   }
 
+  L.push('', 'Как читать вес: в упражнениях с гантелями — вес одной гантели; «/рука», «/нога» — повторы на каждую сторону; «с» — секунды.')
   L.push('', 'ОБЪЁМ, рабочих подходов по группам за период')
   L.push(MUSCLE_GROUPS.map((g) => `${MUSCLE_GROUP_RU[g].toLowerCase()} ${fmtKg(d.volume[g])}`).join(', ') + '.')
 

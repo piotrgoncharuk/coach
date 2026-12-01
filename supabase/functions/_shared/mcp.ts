@@ -8,7 +8,11 @@
  * таких инструментов просто нет.
  */
 import { PROPOSAL_SCHEMA } from './proposal.ts'
-import { ToolError, type CoachData } from './coachData.ts'
+import { ToolError, type CoachData, type Sql } from './coachData.ts'
+import {
+  OAuthError, authServerMetadata, describeRequest, exchangeCode, issueCode, protectedResourceMetadata, registerClient,
+  type AuthorizeParams, type OAuthConfig,
+} from './oauth.ts'
 
 export const SERVER_INFO = { name: 'coach', title: 'Coach — дневник тренировок', version: '1.0.0' }
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -102,21 +106,56 @@ export async function handleRpc(msg: unknown, data: CoachData): Promise<object |
 export interface HttpDeps {
   authenticate: (token: string) => Promise<string | null>
   data: (userId: string) => CoachData
+  /** OAuth для коннекторов (grok.com). Без него работает только личный токен. */
+  oauth?: { config: OAuthConfig; sql: Sql }
 }
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'WWW-Authenticate',
 }
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS, ...extra } })
 }
 
-/** HTTP-вход: авторизация личным токеном, один JSON-RPC запрос на POST. */
+function oauthError(e: unknown) {
+  if (e instanceof OAuthError) return json({ error: e.code, error_description: e.message }, e.status)
+  console.error(e)
+  return json({ error: 'server_error', error_description: 'Внутренняя ошибка сервера' }, 500)
+}
+
+/** OAuth-маршруты: метаданные, регистрация, выдача кода странице согласия, обмен на токен. */
+async function routeOAuth(req: Request, sub: string, o: NonNullable<HttpDeps['oauth']>): Promise<Response | null> {
+  const meta = sub.match(/^\/\.well-known\/(oauth-protected-resource|oauth-authorization-server|openid-configuration)$/)
+  if (meta && req.method === 'GET') {
+    return json(meta[1] === 'oauth-protected-resource' ? protectedResourceMetadata(o.config) : authServerMetadata(o.config))
+  }
+  try {
+    if (sub === '/register' && req.method === 'POST') return json(await registerClient(o.sql, await req.json().catch(() => null)), 201)
+    if (sub === '/oauth/describe' && req.method === 'POST') return json(await describeRequest(o.sql, (await req.json()) as AuthorizeParams))
+    if (sub === '/oauth/code' && req.method === 'POST') return json(await issueCode(o.sql, (await req.json()) as AuthorizeParams & { token: string; approve: boolean }))
+    if (sub === '/token' && req.method === 'POST') {
+      const res = json(await exchangeCode(o.sql, new URLSearchParams(await req.text())))
+      res.headers.set('Cache-Control', 'no-store')
+      return res
+    }
+  } catch (e) {
+    return oauthError(e)
+  }
+  return null
+}
+
+/** HTTP-вход: OAuth-маршруты и MCP (один JSON-RPC запрос на POST). */
 export async function handleHttp(req: Request, deps: HttpDeps): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  const sub = new URL(req.url).pathname.match(/\/mcp(\/.*)?$/)?.[1] ?? ''
+  if (deps.oauth && sub && sub !== '/') {
+    const res = await routeOAuth(req, sub, deps.oauth)
+    return res ?? new Response('Not Found', { status: 404, headers: CORS })
+  }
   // серверный поток уведомлений не поддерживаем: по спецификации на GET — 405
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST, OPTIONS', ...CORS } })
 
@@ -124,7 +163,9 @@ export async function handleHttp(req: Request, deps: HttpDeps): Promise<Response
   const token = auth.replace(/^Bearer\s+/i, '').trim()
   const userId = token ? await deps.authenticate(token) : null
   if (!userId) {
-    return json(fail(null, -32001, 'Нужен действующий личный токен Coach: Authorization: Bearer cch_…'), 401, { 'WWW-Authenticate': 'Bearer realm="coach"' })
+    // resource_metadata подсказывает клиенту, где начинается вход через OAuth
+    const www = deps.oauth ? `Bearer realm="coach", resource_metadata="${deps.oauth.config.base}/.well-known/oauth-protected-resource"` : 'Bearer realm="coach"'
+    return json(fail(null, -32001, 'Нужен действующий токен Coach: войди через OAuth или передай Authorization: Bearer cch_…'), 401, { 'WWW-Authenticate': www })
   }
 
   let body: unknown

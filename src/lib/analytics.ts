@@ -1,6 +1,6 @@
 import { db } from './db'
 import { alive } from './workout'
-import { localDate, type DatedSet, type ExerciseMuscles, type Muscle } from '../domain'
+import { loadMultiplier, localDate, type DatedSet, type ExerciseMuscles, type Muscle } from '../domain'
 import type { Exercise } from './models'
 
 export interface AnalyticsData {
@@ -8,6 +8,8 @@ export interface AnalyticsData {
   sessionDates: string[]
   muscles: Record<string, ExerciseMuscles>
   exercises: Map<string, Exercise>
+  /** Множитель тоннажа по упражнению: две гантели, по сторонам. */
+  multiplierOf: (exerciseId: string) => number
 }
 
 /** Всё для аналитики одним проходом: подходы с датами тренировок и карта мышц. */
@@ -28,5 +30,6 @@ export async function loadAnalytics(): Promise<AnalyticsData> {
     sessionDates: sessions.filter((s) => s.status === 'finished').map((s) => s.date),
     muscles: Object.fromEntries(exList.map((e) => [e.id, { primary: e.primaryMuscles as Muscle[], secondary: e.secondaryMuscles as Muscle[] }])),
     exercises: new Map(exList.map((e) => [e.id, e])),
+    multiplierOf: (id) => loadMultiplier(exList.find((e) => e.id === id)?.loadMode),
   }
 }

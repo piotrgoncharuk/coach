@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { validateStructure, applyProposal, findDay, type Snapshot } from './proposal.ts'
-import { MUSCLE_GROUP } from './muscles.ts'
+import { MUSCLE_GROUP, loadFactor } from './muscles.ts'
 import { MUSCLE_TO_GROUP } from '../../../src/domain/types'
+import { loadMultiplier } from '../../../src/domain/load'
 
 const SNAP: Snapshot = {
   name: 'Всё тело ×3',
@@ -104,5 +105,37 @@ describe('применение правки', () => {
 describe('копия карты мышц для сервера', () => {
   it('совпадает с картой приложения', () => {
     expect(MUSCLE_GROUP).toEqual(MUSCLE_TO_GROUP)
+  })
+  it('множитель тоннажа совпадает с приложением', () => {
+    for (const m of ['total', 'pair', 'side', 'pair_side'] as const) expect(loadFactor(m)).toBe(loadMultiplier(m))
+  })
+})
+
+describe('день целиком (replace_day)', () => {
+  const apply = (changes: unknown[], extra: Record<string, unknown> = {}) => {
+    const v = validateStructure({ title: 't', changes, ...extra })
+    expect(v.errors).toEqual([])
+    return applyProposal(SNAP, v.proposal!, resolve)
+  }
+
+  it('заменяет день, его фокус и флаг ног, переименовывает программу', () => {
+    const r = apply([{ op: 'replace_day', day: 1, name: 'День 1', focus: 'Верх', heavy_legs: false, exercises: [
+      { exercise: 'u-bench', sets: 3, rep_min: 6, rep_max: 10, rir: 2, rest_sec: 150 },
+      { exercise: 'Plank', sets: 3, rep_min: 30, rep_max: 60, rir: 3, superset: 'S' },
+    ] }], { program_name: 'Всё тело + серф' })
+    expect(r.errors).toEqual([])
+    expect(r.snapshot!.name).toBe('Всё тело + серф')
+    expect(r.snapshot!.days[0]).toMatchObject({ name: 'День 1', focus: 'Верх', heavyLegs: false })
+    expect(r.snapshot!.days[0].exercises.map((e) => e.exercise)).toEqual(['u-bench', 'u-plank'])
+    expect(r.snapshot!.days[0].exercises[1]).toMatchObject({ repMax: 60, supersetGroup: 'S', restSec: 120 })
+    expect(r.snapshot!.days[1].exercises).toHaveLength(1) // другие дни не тронуты
+  })
+
+  it('пустой день и неизвестное упражнение — ошибки, программа не меняется', () => {
+    expect(validateStructure({ title: 't', changes: [{ op: 'replace_day', day: 1, exercises: [] }] }).errors[0]).toContain('непустой список')
+    expect(validateStructure({ title: 't', changes: [{ op: 'replace_day', day: 1, exercises: [{ exercise: 'x', sets: 3, rep_min: 8, rep_max: 6, rir: 2 }] }] }).errors[0]).toContain('rep_min больше rep_max')
+    const r = applyProposal(SNAP, validateStructure({ title: 't', changes: [{ op: 'replace_day', day: 1, exercises: [{ exercise: 'Тяга бревна', sets: 3, rep_min: 5, rep_max: 8, rir: 2 }] }] }).proposal!, resolve)
+    expect(r.snapshot).toBeNull()
+    expect(r.errors[0]).toContain('«Тяга бревна» не найдено')
   })
 })

@@ -10,6 +10,7 @@ import { Badge, Button, Card, EmptyState, Skeleton } from '../../ui/components'
 import { BackHeader } from '../../ui/BackHeader'
 import { Confirm } from '../../ui/Sheet'
 import { SetEditor } from '../workout/WorkoutScreen'
+import { hintsFor } from '../../lib/format'
 
 export function SessionScreen() {
   const { id } = useParams()
@@ -49,7 +50,7 @@ export function SessionScreen() {
                   <li key={s.id}>
                     <button onClick={() => setEdit(s)} className="flex min-h-touch w-full items-center gap-3 text-left">
                       <span className="w-5 text-sm text-fg-3">{s.setIndex}</span>
-                      <span className="tnum flex-1">{fmtKg(s.weightKg)} кг × {s.reps}</span>
+                      <span className="tnum flex-1">{fmtKg(s.weightKg)} кг × {s.reps}{hintsFor(exercise).suffix}</span>
                       {s.rir !== null && s.type !== 'warmup' && <Badge>запас {s.rir}</Badge>}
                       {s.type === 'warmup' && <Badge>разминка</Badge>}
                       {s.isPr && <Badge tone="record">рекорд</Badge>}

@@ -14,6 +14,7 @@ import { Confirm } from '../../ui/Sheet'
 import { BackHeader } from '../../ui/BackHeader'
 import { VideoBlock } from './VideoBlock'
 import { formatMmSs } from '../../domain/timer'
+import { hintsFor } from '../../lib/format'
 
 export function ExerciseScreen() {
   const { id } = useParams()
@@ -59,6 +60,8 @@ export function ExerciseScreen() {
           {ex.nameEn && <p className="text-sm text-fg-3">{ex.nameEn}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge>{EQUIPMENT_RU[(ex.equipment ?? 'other') as Equipment] ?? ex.equipment}</Badge>
+            {hintsFor(ex).weight && <Badge>вес: {hintsFor(ex).weight}</Badge>}
+            {hintsFor(ex).reps && <Badge>{hintsFor(ex).reps}</Badge>}
             {ex.cautiousDefault && <Badge tone="yellow">осторожно: поясница или бедро</Badge>}
             {ex.isCustom && <Badge tone="accent">своё упражнение</Badge>}
           </div>

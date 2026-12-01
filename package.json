@@ -15,7 +15,8 @@
     "exercises:images": "node scripts/build-exercise-images.mjs",
     "exercises:data": "node scripts/build-exercise-data.mjs",
     "e2e": "playwright test --trace off",
-    "mcp:smoke": "bash scripts/mcp-smoke.sh"
+    "mcp:smoke": "bash scripts/mcp-smoke.sh",
+    "pretest": "node scripts/build-exercise-data.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.58.0",

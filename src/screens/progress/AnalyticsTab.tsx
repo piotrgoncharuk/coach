@@ -63,8 +63,8 @@ function Charts({ data, today, byUse, exerciseId, setExerciseId, group, setGroup
   const weeks = lastWeeks(today, 8)
   const vol = volumeByWeek(data.sets, data.muscles, weeks)
   const att = attendanceByWeek(data.sessionDates, lastWeeks(today, 12))
-  const cur = weekStats(data.sets, data.sessionDates, data.muscles, weekKey(today))
-  const prev = weekStats(data.sets, data.sessionDates, data.muscles, addDays(weekKey(today), -7))
+  const cur = weekStats(data.sets, data.sessionDates, data.muscles, weekKey(today), data.multiplierOf)
+  const prev = weekStats(data.sets, data.sessionDates, data.muscles, addDays(weekKey(today), -7), data.multiplierOf)
   const cmp = compareWeeks(cur, prev, (g) => MUSCLE_GROUP_RU[g])
 
   const bestRecords = new Map<string, { weight?: number; e1rm?: number; date: string }>()

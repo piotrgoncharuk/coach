@@ -20,6 +20,7 @@ import { Confirm, Sheet } from '../../ui/Sheet'
 import { IconClose, IconPlus } from '../../ui/icons'
 import { ExercisePicker } from '../exercises/ExercisePicker'
 import { useActiveWorkout } from './useActiveWorkout'
+import { hintsFor } from '../../lib/format'
 import { StartWorkout } from './StartWorkout'
 import { formatMmSs } from '../../domain/timer'
 
@@ -60,6 +61,7 @@ function ActiveWorkoutView({ w }: { w: NonNullable<ReturnType<typeof useActiveWo
   const [confirmQuit, setConfirmQuit] = useState(false)
   const [, tick] = useState(0)
 
+  const hints = hintsFor(ex)
   const setsHere = useMemo(() => sets.filter((s) => s.sessionExerciseId === current?.id), [sets, current?.id])
   const workDone = setsHere.filter((s) => s.type !== 'warmup').length
 
@@ -157,11 +159,11 @@ function ActiveWorkoutView({ w }: { w: NonNullable<ReturnType<typeof useActiveWo
                 <div className="min-w-0 flex-1">
                   <h2 className="text-lg font-semibold leading-tight">{ex.nameRu}</h2>
                   <p className="text-sm text-fg-2">
-                    {current.targetSets ?? 3} × {current.repMin ?? 8}–{current.repMax ?? 12} · запас {current.targetRir ?? 2} · отдых {formatMmSs(current.restSec ?? 120)}
+                    {current.targetSets ?? 3} × {current.repMin ?? 8}–{current.repMax ?? 12}{hints.reps ? ` ${hints.reps}` : ''} · запас {current.targetRir ?? 2} · отдых {formatMmSs(current.restSec ?? 120)}
                   </p>
                   <p className="mt-0.5 text-sm text-fg-3">
                     {prefill?.lastTime.length
-                      ? `Прошлый раз: ${prefill.lastTime.filter((s) => s.type !== 'warmup').map((s) => `${fmtKg(s.weightKg)}×${s.reps}`).join(', ')}`
+                      ? `Прошлый раз: ${prefill.lastTime.filter((s) => s.type !== 'warmup').map((s) => `${fmtKg(s.weightKg)}×${s.reps}`).join(', ')}${hints.suffix}`
                       : 'Первый раз — подбери рабочий вес'}
                   </p>
                 </div>
@@ -210,7 +212,7 @@ function ActiveWorkoutView({ w }: { w: NonNullable<ReturnType<typeof useActiveWo
                     <li key={s.id}>
                       <button onClick={() => setEditSet(s)} className="flex min-h-touch w-full items-center gap-3 border-b border-border px-4 py-2 text-left last:border-0">
                         <span className="w-5 text-sm text-fg-3">{i + 1}</span>
-                        <span className="tnum flex-1">{fmtKg(s.weightKg)} кг × {s.reps}</span>
+                        <span className="tnum flex-1">{fmtKg(s.weightKg)} кг × {s.reps}{hints.suffix}</span>
                         {s.rir !== null && s.type !== 'warmup' && <Badge>запас {s.rir}</Badge>}
                         {s.type !== 'work' && <Badge>{SET_TYPES.find((t) => t.value === s.type)?.label.toLowerCase()}</Badge>}
                         {s.isPr && <Badge tone="record">рекорд</Badge>}
@@ -241,8 +243,8 @@ function ActiveWorkoutView({ w }: { w: NonNullable<ReturnType<typeof useActiveWo
             />
           ) : (
             <div className="space-y-2">
-              <Stepper label="Вес" value={weight} step={2.5} min={0} max={500} unit="кг" decimals={1} onChange={setWeight} />
-              <Stepper label="Повторы" value={reps} step={1} min={1} max={100} onChange={setReps} />
+              <Stepper label="Вес" hint={hints.weight} value={weight} step={2.5} min={0} max={500} unit="кг" decimals={1} onChange={setWeight} />
+              <Stepper label={ex.repsUnit === 'sec' ? 'Время' : 'Повторы'} hint={hints.reps} value={reps} step={ex.repsUnit === 'sec' ? 5 : 1} min={1} max={ex.repsUnit === 'sec' ? 600 : 100} unit={ex.repsUnit === 'sec' ? 'с' : undefined} onChange={setReps} />
               <ChipRow label="Запас" value={rir} onChange={setRir} options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} />
               <ChipRow label="Тип" value={type} onChange={setType} options={SET_TYPES} />
               <div className="flex items-center justify-between px-0.5 text-xs">

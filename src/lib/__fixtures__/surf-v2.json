@@ -1,0 +1,212 @@
+{
+ "title": "Новая программа «Всё тело + серф»",
+ "rationale": "Тяжёлые ноги только в четверг: понедельник — на следующий день после футбола, суббота — накануне игры. Версия 1 почти не опробована (2 тренировки за 28 дней), опыта мало — короткая простая программа лучше объёмной. Вторник — растяжка без силовой нагрузки.",
+ "program_name": "Всё тело + серф",
+ "changes": [
+  {
+   "op": "replace_day",
+   "day": 1,
+   "name": "День 1",
+   "focus": "Верх + баланс, лёгкие ноги",
+   "heavy_legs": false,
+   "exercises": [
+    {
+     "exercise": "Barbell_Bench_Press_-_Medium_Grip",
+     "sets": 3,
+     "rep_min": 6,
+     "rep_max": 10,
+     "rir": 2,
+     "rest_sec": 150
+    },
+    {
+     "exercise": "Pullups",
+     "sets": 3,
+     "rep_min": 6,
+     "rep_max": 10,
+     "rir": 2,
+     "rest_sec": 150,
+     "notes": "Если ещё не получается 6 раз — тяга верхнего блока"
+    },
+    {
+     "exercise": "Dumbbell_Shoulder_Press",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 120
+    },
+    {
+     "exercise": "Seated_Cable_Rows",
+     "sets": 3,
+     "rep_min": 10,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 90
+    },
+    {
+     "exercise": "Coach_Single_Leg_Balance",
+     "sets": 3,
+     "rep_min": 30,
+     "rep_max": 45,
+     "rir": 3,
+     "rest_sec": 45,
+     "notes": "Секунды на каждую ногу"
+    },
+    {
+     "exercise": "Dead_Bug",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 3,
+     "rest_sec": 60,
+     "notes": "Повтор = обе стороны"
+    }
+   ]
+  },
+  {
+   "op": "replace_day",
+   "day": 2,
+   "name": "День 2",
+   "focus": "Тяжёлые ноги",
+   "heavy_legs": true,
+   "exercises": [
+    {
+     "exercise": "Barbell_Squat",
+     "sets": 3,
+     "rep_min": 6,
+     "rep_max": 8,
+     "rir": 2,
+     "rest_sec": 180,
+     "cautious": true
+    },
+    {
+     "exercise": "Romanian_Deadlift",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 10,
+     "rir": 2,
+     "rest_sec": 150,
+     "cautious": true
+    },
+    {
+     "exercise": "Split_Squat_with_Dumbbells",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 90
+    },
+    {
+     "exercise": "Lying_Leg_Curls",
+     "sets": 3,
+     "rep_min": 10,
+     "rep_max": 15,
+     "rir": 2,
+     "rest_sec": 90,
+     "cautious": true
+    },
+    {
+     "exercise": "One-Arm_Dumbbell_Row",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 90
+    },
+    {
+     "exercise": "Pallof_Press",
+     "sets": 3,
+     "rep_min": 10,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 60
+    }
+   ]
+  },
+  {
+   "op": "replace_day",
+   "day": 3,
+   "name": "День 3",
+   "focus": "Верх + серф, без тяжёлых ног",
+   "heavy_legs": false,
+   "exercises": [
+    {
+     "exercise": "Incline_Dumbbell_Press",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 120
+    },
+    {
+     "exercise": "Wide-Grip_Lat_Pulldown",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 120
+    },
+    {
+     "exercise": "Parallel_Bar_Dip",
+     "sets": 3,
+     "rep_min": 8,
+     "rep_max": 12,
+     "rir": 2,
+     "rest_sec": 120
+    },
+    {
+     "exercise": "Face_Pull",
+     "sets": 3,
+     "rep_min": 12,
+     "rep_max": 20,
+     "rir": 2,
+     "rest_sec": 60
+    },
+    {
+     "exercise": "Side_Lateral_Raise",
+     "sets": 3,
+     "rep_min": 12,
+     "rep_max": 20,
+     "rir": 1,
+     "rest_sec": 60
+    },
+    {
+     "exercise": "Hammer_Curls",
+     "sets": 3,
+     "rep_min": 10,
+     "rep_max": 15,
+     "rir": 1,
+     "rest_sec": 60,
+     "superset": "C1"
+    },
+    {
+     "exercise": "Triceps_Pushdown_-_Rope_Attachment",
+     "sets": 3,
+     "rep_min": 10,
+     "rep_max": 15,
+     "rir": 1,
+     "rest_sec": 60,
+     "superset": "C1"
+    },
+    {
+     "exercise": "Coach_Surf_Pop_Up",
+     "sets": 3,
+     "rep_min": 6,
+     "rep_max": 8,
+     "rir": 3,
+     "rest_sec": 60,
+     "notes": "Легко и чисто"
+    },
+    {
+     "exercise": "Side_Bridge",
+     "sets": 3,
+     "rep_min": 30,
+     "rep_max": 40,
+     "rir": 3,
+     "rest_sec": 45,
+     "notes": "Секунды на каждую сторону"
+    }
+   ]
+  }
+ ]
+}

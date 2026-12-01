@@ -41,14 +41,30 @@ export type Change =
   | { op: 'replace_exercise'; day: DayRef; exercise: string; with: string }
   | { op: 'move_exercise'; day: DayRef; exercise: string; position: number }
   | { op: 'update_day'; day: DayRef; name?: string; heavy_legs?: boolean }
+  | { op: 'replace_day'; day: DayRef; name?: string; focus?: string; heavy_legs?: boolean; exercises: DayExercise[] }
+
+/** Упражнение целиком — для replace_day, когда день пишется заново. */
+export interface DayExercise {
+  exercise: string
+  sets: number
+  rep_min: number
+  rep_max: number
+  rir: number
+  rest_sec?: number
+  cautious?: boolean
+  notes?: string | null
+  superset?: string | null
+}
 
 export interface Proposal {
   title: string
   rationale: string | null
+  /** Новое название программы, если тренер её переименовывает. */
+  program_name?: string | null
   changes: Change[]
 }
 
-export const OPS = ['update_exercise', 'add_exercise', 'remove_exercise', 'replace_exercise', 'move_exercise', 'update_day'] as const
+export const OPS = ['update_exercise', 'add_exercise', 'remove_exercise', 'replace_exercise', 'move_exercise', 'update_day', 'replace_day'] as const
 
 /** JSON Schema для MCP-инструмента — та же структура, что проверяет validateStructure. */
 export const PROPOSAL_SCHEMA = {
@@ -56,6 +72,7 @@ export const PROPOSAL_SCHEMA = {
   required: ['title', 'changes'],
   properties: {
     title: { type: 'string', description: 'Короткий заголовок правки по-русски' },
+    program_name: { type: 'string', description: 'Новое название программы, если меняется' },
     rationale: { type: 'string', description: 'Почему: данные, на которые опирается правка' },
     changes: {
       type: 'array',
@@ -69,15 +86,30 @@ export const PROPOSAL_SCHEMA = {
           exercise: { type: 'string', description: 'exercise_id, slug из get_program или название' },
           with: { type: 'string', description: 'Для replace_exercise: на что заменить' },
           sets: { type: 'integer', minimum: 1, maximum: 10 },
-          rep_min: { type: 'integer', minimum: 1, maximum: 50 },
-          rep_max: { type: 'integer', minimum: 1, maximum: 50 },
+          rep_min: { type: 'integer', minimum: 1, maximum: 300, description: 'Повторы, а для упражнений на время — секунды' },
+          rep_max: { type: 'integer', minimum: 1, maximum: 300 },
           rir: { type: 'integer', minimum: 0, maximum: 4 },
           rest_sec: { type: 'integer', minimum: 15, maximum: 600 },
           cautious: { type: 'boolean' },
           notes: { type: 'string' },
           position: { type: 'integer', minimum: 1, description: 'Место в дне, с 1' },
           name: { type: 'string', description: 'Для update_day: новое название' },
-          heavy_legs: { type: 'boolean', description: 'Для update_day: тяжёлые ноги' },
+          heavy_legs: { type: 'boolean', description: 'Для update_day и replace_day: тяжёлые ноги' },
+          focus: { type: 'string', description: 'Для replace_day: фокус дня' },
+          exercises: {
+            type: 'array',
+            description: 'Для replace_day: день целиком, по порядку',
+            items: {
+              type: 'object',
+              required: ['exercise', 'sets', 'rep_min', 'rep_max', 'rir'],
+              properties: {
+                exercise: { type: 'string' }, sets: { type: 'integer', minimum: 1, maximum: 10 },
+                rep_min: { type: 'integer', minimum: 1, maximum: 300 }, rep_max: { type: 'integer', minimum: 1, maximum: 300 },
+                rir: { type: 'integer', minimum: 0, maximum: 4 }, rest_sec: { type: 'integer', minimum: 15, maximum: 600 },
+                cautious: { type: 'boolean' }, notes: { type: 'string' }, superset: { type: 'string', description: 'Одинаковая метка у упражнений суперсета' },
+              },
+            },
+          },
         },
       },
     },
@@ -103,26 +135,43 @@ export function validateStructure(input: unknown): { proposal: Proposal | null; 
     if (!c || typeof c !== 'object') return void errors.push(`${at}: должен быть объектом.`)
     if (!OPS.includes(c.op as (typeof OPS)[number])) return void errors.push(`${at}.op: одно из ${OPS.join(', ')}.`)
     if (!(isInt(c.day, 1, 20) || (typeof c.day === 'string' && c.day.trim()))) errors.push(`${at}.day: номер дня с 1 или название.`)
-    if (c.op !== 'update_day' && (typeof c.exercise !== 'string' || !c.exercise.trim())) errors.push(`${at}.exercise: какое упражнение.`)
+    if (c.op !== 'update_day' && c.op !== 'replace_day' && (typeof c.exercise !== 'string' || !c.exercise.trim())) errors.push(`${at}.exercise: какое упражнение.`)
     if (c.op === 'replace_exercise' && (typeof c.with !== 'string' || !c.with.trim())) errors.push(`${at}.with: на что заменить.`)
     if (c.op === 'move_exercise' && !isInt(c.position, 1, 50)) errors.push(`${at}.position: место с 1.`)
     if (c.op === 'add_exercise') {
       for (const k of ['sets', 'rep_min', 'rep_max', 'rir'] as const) if (c[k] === undefined) errors.push(`${at}.${k}: обязательно для add_exercise.`)
     }
     if (c.sets !== undefined && !isInt(c.sets, 1, 10)) errors.push(`${at}.sets: от 1 до 10.`)
-    if (c.rep_min !== undefined && !isInt(c.rep_min, 1, 50)) errors.push(`${at}.rep_min: от 1 до 50.`)
-    if (c.rep_max !== undefined && !isInt(c.rep_max, 1, 50)) errors.push(`${at}.rep_max: от 1 до 50.`)
-    if (isInt(c.rep_min, 1, 50) && isInt(c.rep_max, 1, 50) && (c.rep_min as number) > (c.rep_max as number)) errors.push(`${at}: rep_min больше rep_max.`)
+    if (c.rep_min !== undefined && !isInt(c.rep_min, 1, 300)) errors.push(`${at}.rep_min: от 1 до 300.`)
+    if (c.rep_max !== undefined && !isInt(c.rep_max, 1, 300)) errors.push(`${at}.rep_max: от 1 до 300.`)
+    if (isInt(c.rep_min, 1, 300) && isInt(c.rep_max, 1, 300) && (c.rep_min as number) > (c.rep_max as number)) errors.push(`${at}: rep_min больше rep_max.`)
     if (c.rir !== undefined && !isInt(c.rir, 0, 4)) errors.push(`${at}.rir: от 0 до 4.`)
     if (c.rest_sec !== undefined && !isInt(c.rest_sec, 15, 600)) errors.push(`${at}.rest_sec: от 15 до 600 секунд.`)
     if (c.cautious !== undefined && typeof c.cautious !== 'boolean') errors.push(`${at}.cautious: true или false.`)
     if (c.op === 'update_day' && c.name === undefined && c.heavy_legs === undefined) errors.push(`${at}: для update_day нужно name или heavy_legs.`)
+    if (c.op === 'replace_day') {
+      if (!Array.isArray(c.exercises) || c.exercises.length === 0) errors.push(`${at}.exercises: для replace_day нужен непустой список упражнений.`)
+      else (c.exercises as unknown[]).forEach((raw, j) => {
+        const e = raw as Record<string, unknown>
+        const eat = `${at}.exercises[${j}]`
+        if (!e || typeof e !== 'object') return void errors.push(`${eat}: должен быть объектом.`)
+        if (typeof e.exercise !== 'string' || !e.exercise.trim()) errors.push(`${eat}.exercise: какое упражнение.`)
+        if (!isInt(e.sets, 1, 10)) errors.push(`${eat}.sets: от 1 до 10.`)
+        if (!isInt(e.rep_min, 1, 300)) errors.push(`${eat}.rep_min: от 1 до 300.`)
+        if (!isInt(e.rep_max, 1, 300)) errors.push(`${eat}.rep_max: от 1 до 300.`)
+        if (isInt(e.rep_min, 1, 300) && isInt(e.rep_max, 1, 300) && (e.rep_min as number) > (e.rep_max as number)) errors.push(`${eat}: rep_min больше rep_max.`)
+        if (!isInt(e.rir, 0, 4)) errors.push(`${eat}.rir: от 0 до 4.`)
+        if (e.rest_sec !== undefined && !isInt(e.rest_sec, 15, 600)) errors.push(`${eat}.rest_sec: от 15 до 600 секунд.`)
+      })
+    }
   })
+  if (p.program_name !== undefined && p.program_name !== null && (typeof p.program_name !== 'string' || !p.program_name.trim())) errors.push('program_name: строка или не указывать.')
   if (errors.length) return { proposal: null, errors }
   return {
     proposal: {
       title: (p.title as string).trim(),
       rationale: typeof p.rationale === 'string' && p.rationale.trim() ? p.rationale.trim() : null,
+      ...(typeof p.program_name === 'string' && p.program_name.trim() ? { program_name: p.program_name.trim() } : {}),
       changes: changes as Change[],
     },
     errors,
@@ -148,6 +197,7 @@ export function applyProposal(
 ): { snapshot: Snapshot | null; errors: string[] } {
   const next: Snapshot = JSON.parse(JSON.stringify(snapshot))
   const errors: string[] = []
+  if (proposal.program_name) next.name = proposal.program_name
 
   proposal.changes.forEach((c, i) => {
     const at = `Изменение ${i + 1}`
@@ -158,6 +208,30 @@ export function applyProposal(
     if (c.op === 'update_day') {
       if (c.name !== undefined) day.name = c.name
       if (c.heavy_legs !== undefined) day.heavyLegs = c.heavy_legs
+      return
+    }
+
+    if (c.op === 'replace_day') {
+      const list: SnapshotExercise[] = []
+      for (const e of c.exercises) {
+        const id = resolve(e.exercise)
+        if (!id) {
+          errors.push(`${at}: упражнение «${e.exercise}» не найдено в справочнике.`)
+          continue
+        }
+        if (list.some((x) => x.exercise === id)) {
+          errors.push(`${at}: «${e.exercise}» дважды в одном дне.`)
+          continue
+        }
+        list.push({
+          exercise: id, sets: e.sets, repMin: e.rep_min, repMax: e.rep_max, rir: e.rir, restSec: e.rest_sec ?? 120,
+          cautious: e.cautious ?? false, notes: e.notes ?? null, supersetGroup: e.superset ?? null,
+        })
+      }
+      next.days[di] = {
+        name: c.name ?? day.name, focus: c.focus ?? day.focus ?? null,
+        heavyLegs: c.heavy_legs ?? day.heavyLegs, exercises: list,
+      }
       return
     }
 

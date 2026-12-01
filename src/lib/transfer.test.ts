@@ -18,7 +18,7 @@ beforeEach(async () => {
     await db.exercises.put({
       id, slug: id === 'squat' ? 'Barbell_Squat' : 'Bench', nameRu: ru, nameEn: en, primaryMuscles: ['quadriceps'], secondaryMuscles: [], equipment: 'barbell',
       level: null, force: null, mechanic: null, category: 'strength', instructionsRu: [], instructionsEn: [], cuesRu: [], mistakesRu: [],
-      imageStart: null, imageEnd: null, youtubeUrl: null, defaultRestSec: 120, cautiousDefault: false, isCustom: false, ownerId: null,
+      imageStart: null, imageEnd: null, youtubeUrl: null, defaultRestSec: 120, cautiousDefault: false, loadMode: 'total', repsUnit: 'reps', isCustom: false, ownerId: null,
       updatedAt: '1970-01-01T00:00:00Z', deletedAt: null,
     })
   }

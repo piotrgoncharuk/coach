@@ -1,4 +1,5 @@
 import type { DayType, EventStatus, SessionStatus, SetType } from '../domain/types'
+import type { LoadMode, RepsUnit } from '../domain/load'
 
 /** Общие поля синхронизируемой строки. */
 export interface Syncable {
@@ -57,6 +58,9 @@ export interface Exercise extends Syncable {
   defaultRestSec: number | null
   cautiousDefault: boolean
   isCustom: boolean
+  /** Как записывается вес: весь снаряд, одна гантель из пары, по сторонам. */
+  loadMode: LoadMode
+  repsUnit: RepsUnit
 }
 
 export interface UserExercisePref extends Owned {

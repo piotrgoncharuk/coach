@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, Screen, SkeletonList } from '../../ui/
 import { SyncBadge } from '../../ui/SyncBadge'
 import { WeekCalendar } from './WeekCalendar'
 import { ProposalsInbox } from './ProposalsInbox'
+import { hintsFor } from '../../lib/format'
 
 export function ProgramScreen() {
   const navigate = useNavigate()
@@ -15,8 +16,10 @@ export function ProgramScreen() {
     await db.programExercises.count()
     const program = await activeProgram()
     const snapshot = program ? await loadSnapshot(program.id) : null
-    const names = new Map((await db.exercises.bulkGet(snapshot?.days.flatMap((d) => d.exercises.map((e) => e.exercise)) ?? [])).filter(Boolean).map((e) => [e!.id, e!.nameRu]))
-    return { program, snapshot, names }
+    const list = (await db.exercises.bulkGet(snapshot?.days.flatMap((d) => d.exercises.map((e) => e.exercise)) ?? [])).filter(Boolean)
+    const names = new Map(list.map((e) => [e!.id, e!.nameRu]))
+    const hints = new Map(list.map((e) => [e!.id, hintsFor(e)]))
+    return { program, snapshot, names, hints }
   }, [])
   const deload = useLiveQuery(() => deloadSuggestion(), [])
 
@@ -61,7 +64,7 @@ export function ProgramScreen() {
                       <span className="w-5 shrink-0 text-sm text-fg-3">{j + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block">{data.names.get(e.exercise) ?? 'Упражнение'}</span>
-                        <span className="block text-sm text-fg-3">{describeTargets(e)}</span>
+                        <span className="block text-sm text-fg-3">{describeTargets(e)}{data.hints.get(e.exercise)?.reps ? ` · ${data.hints.get(e.exercise)!.reps}` : ''}{data.hints.get(e.exercise)?.weight ? ` · вес: ${data.hints.get(e.exercise)!.weight}` : ''}</span>
                         {e.notes && <span className="block text-xs text-fg-3">{e.notes}</span>}
                       </span>
                       {e.cautious && <Badge tone="yellow">осторожно</Badge>}

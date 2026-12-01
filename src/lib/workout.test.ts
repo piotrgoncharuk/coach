@@ -18,7 +18,7 @@ async function seed() {
       id, slug: id, nameRu: id, nameEn: id, primaryMuscles: [...primary], secondaryMuscles: [], equipment,
       level: null, force: null, mechanic: 'compound', category: 'strength', instructionsRu: [], instructionsEn: [],
       cuesRu: [], mistakesRu: [], imageStart: null, imageEnd: null, youtubeUrl: null, defaultRestSec: 150,
-      cautiousDefault: false, isCustom: false, ownerId: null, updatedAt: '1970-01-01T00:00:00Z', deletedAt: null,
+      cautiousDefault: false, loadMode: 'total', repsUnit: 'reps', isCustom: false, ownerId: null, updatedAt: '1970-01-01T00:00:00Z', deletedAt: null,
     })
   }
   const program = await save('programs', { name: 'Тест', version: 1, parentId: null, isActive: true, notes: null })

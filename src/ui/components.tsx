@@ -58,9 +58,12 @@ export function Stepper({
   label,
   onChange,
   decimals = 0,
+  hint,
 }: {
   value: number
   step: number
+  /** Мелкая подпись под меткой: «одна гантель», «на каждую руку». */
+  hint?: string | null
   min?: number
   max?: number
   unit?: string
@@ -76,8 +79,9 @@ export function Stepper({
 
   return (
     <div className="flex items-center gap-2">
-      <span className="w-20 shrink-0 text-xs uppercase leading-tight tracking-wide text-fg-3">
-        {label}
+      <span className="w-20 shrink-0 text-xs leading-tight text-fg-3">
+        <span className="block uppercase tracking-wide">{label}</span>
+        {hint && <span className="mt-0.5 block text-[11px] normal-case">{hint}</span>}
       </span>
       <button
         aria-label={`${label}: меньше на ${step}`}

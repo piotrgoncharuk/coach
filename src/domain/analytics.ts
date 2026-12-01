@@ -39,12 +39,12 @@ export interface WeekStats {
   volume: VolumeByGroup
 }
 
-export function weekStats(sets: DatedSet[], sessionDates: string[], muscles: Record<string, ExerciseMuscles>, week: string): WeekStats {
+export function weekStats(sets: DatedSet[], sessionDates: string[], muscles: Record<string, ExerciseMuscles>, week: string, multiplierOf: (exerciseId: string) => number = () => 1): WeekStats {
   const inWeek = sets.filter((s) => weekKey(s.date) === week)
   return {
     sessions: sessionDates.filter((d) => weekKey(d) === week).length,
     workSets: inWeek.filter((s) => s.type !== 'warmup').length,
-    tonnageKg: tonnage(inWeek),
+    tonnageKg: tonnage(inWeek, multiplierOf),
     volume: weeklyVolume(inWeek, muscles),
   }
 }

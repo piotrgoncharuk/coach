@@ -13,3 +13,17 @@ export function epley(weightKg: number, reps: number, rir: number | null): numbe
 }
 
 export const WEEKDAY = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+
+/** Множитель тоннажа — копия loadMultiplier из src/domain/load.ts (тест сверяет). */
+export function loadFactor(mode: string | null | undefined): number {
+  return mode === 'pair' || mode === 'side' ? 2 : mode === 'pair_side' ? 4 : 1
+}
+
+/** Пояснение для тренера, как читать вес и повторы. null — обычное упражнение. */
+export function loadNote(mode: string | null | undefined, equipment: string | null): string | null {
+  const one = equipment === 'kettlebells' ? 'одной гири' : 'одной гантели'
+  if (mode === 'pair') return `weight_kg — вес ${one}`
+  if (mode === 'side') return `weight_kg — вес снаряда, reps — на каждую сторону`
+  if (mode === 'pair_side') return `weight_kg — вес ${one}, reps — на каждую ногу`
+  return null
+}

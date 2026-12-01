@@ -3,6 +3,7 @@ import { db } from './db'
 import { save, softDelete } from './repo'
 import { newId } from './ids'
 import type { Exercise, UserExercisePref } from './models'
+import type { LoadMode, RepsUnit } from '../domain/load'
 
 export function useExercises(): Exercise[] | undefined {
   return useLiveQuery(() => db.exercises.toArray(), [])
@@ -50,6 +51,8 @@ export interface CustomExerciseInput {
   equipment: string
   photo?: File | null
   note?: string
+  loadMode?: LoadMode
+  repsUnit?: RepsUnit
 }
 
 export async function saveCustomExercise(input: CustomExerciseInput): Promise<Exercise> {
@@ -67,6 +70,7 @@ export async function saveCustomExercise(input: CustomExerciseInput): Promise<Ex
     instructionsEn: [], cuesRu: [], mistakesRu: [], ...(imageStart ? { imageStart } : {}),
     ...(input.id ? {} : { imageStart: imageStart ?? null, imageEnd: null, youtubeUrl: null }),
     defaultRestSec: 90, cautiousDefault: false, isCustom: true,
+    loadMode: input.loadMode ?? 'total', repsUnit: input.repsUnit ?? 'reps',
   })
 }
 

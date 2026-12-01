@@ -167,6 +167,20 @@ describe('MCP: чтение данных и изоляция', () => {
   })
 })
 
+describe('MCP: вес одной рукой', () => {
+  it('тяга одной рукой: тоннаж ×2 и пояснение для тренера', async () => {
+    const ROW = 'eeeeeeee-0000-5000-8000-000000000009'
+    await sql`insert into public.exercises (id, slug, name_ru, primary_muscles, equipment, load_mode) values (${ROW}, 'One-Arm_Dumbbell_Row', 'Тяга гантели одной рукой в наклоне', '{lats}', 'dumbbell', 'side')`
+    const [s] = await sql`insert into public.sessions (user_id, date, started_at, finished_at, status) values (${PETR}, '2026-11-25', '2026-11-25T10:00:00Z', '2026-11-25T11:00:00Z', 'finished') returning id`
+    const [se] = await sql`insert into public.session_exercises (user_id, session_id, exercise_id, order_index) values (${PETR}, ${s.id}, ${ROW}, 0) returning id`
+    await sql`insert into public.sets (user_id, session_exercise_id, exercise_id, set_index, weight_kg, reps, rir, type) values (${PETR}, ${se.id}, ${ROW}, 1, 30, 10, 2, 'work')`
+    const w = (await tool(TOKEN_P, 'get_weekly_summary', { week: '2026-11-25' })).structuredContent
+    expect(w.tonnage_kg).toBe(600)
+    const sessions = (await tool(TOKEN_P, 'get_sessions', { from: '2026-11-25', to: '2026-11-25' })).structuredContent.items as { exercises: { weight_note: string }[] }[]
+    expect(sessions[0].exercises[0].weight_note).toContain('на каждую сторону')
+  })
+})
+
 describe('MCP: запись только черновиками', () => {
   it('правка становится черновиком, программа не меняется', async () => {
     const before = await sql`select target_sets from public.program_exercises where user_id = ${PETR} and exercise_id = ${SQUAT}`

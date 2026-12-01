@@ -24,6 +24,7 @@ export function summarizeSession(
   primaryByExercise: Record<string, string[]>,
   startedAt: string,
   finishedAt: string,
+  multiplierOf: (exerciseId: string) => number = () => 1,
 ): SessionSummary {
   const setsByGroup = MUSCLE_GROUPS.reduce((a, g) => ({ ...a, [g]: 0 }), {} as Record<MuscleGroup, number>)
   const work = sets.filter((s) => s.type !== 'warmup')
@@ -34,7 +35,7 @@ export function summarizeSession(
   const ms = Date.parse(finishedAt) - Date.parse(startedAt)
   return {
     durationMin: Math.max(0, Math.round(ms / 60000)),
-    tonnageKg: tonnage(sets),
+    tonnageKg: tonnage(sets, multiplierOf),
     workSets: work.length,
     setsByGroup,
     exercises: new Set(sets.map((s) => s.exerciseId)).size,

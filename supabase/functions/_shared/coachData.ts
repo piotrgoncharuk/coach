@@ -5,7 +5,7 @@
  *
  * Ответы компактные, с единицами в именах полей: weight_kg, rest_sec, duration_min.
  */
-import { epley, MUSCLE_GROUP, WEEKDAY } from './muscles.ts'
+import { epley, loadFactor, loadNote, MUSCLE_GROUP, WEEKDAY } from './muscles.ts'
 import { validateStructure, findDay, type Proposal, type Snapshot } from './proposal.ts'
 
 // Минимальный интерфейс клиента postgres (npm:postgres): тегированный шаблон.
@@ -78,15 +78,15 @@ export function coachData(sql: Sql, userId: string) {
     return rows[0] ? { id: rows[0].id, name: rows[0].name_ru, slug: rows[0].slug } : null
   }
 
-  async function programSnapshot(programId: string): Promise<Snapshot & { names: Map<string, { name: string; slug: string | null }> }> {
+  async function programSnapshot(programId: string): Promise<Snapshot & { names: Map<string, { name: string; slug: string | null; note: string | null; repsUnit: string }> }> {
     const [p] = await sql`select name, notes from public.programs where id = ${programId} and user_id = ${userId}`
     const days = await sql`select id, name, focus, heavy_legs from public.program_days
       where program_id = ${programId} and user_id = ${userId} and deleted_at is null order by order_index`
-    const ex = await sql`select pe.*, e.name_ru, e.slug from public.program_exercises pe
+    const ex = await sql`select pe.*, e.name_ru, e.slug, e.load_mode, e.reps_unit, e.equipment from public.program_exercises pe
       join public.exercises e on e.id = pe.exercise_id
       where pe.user_id = ${userId} and pe.deleted_at is null and pe.program_day_id = any(${days.map((d) => d.id)}) order by pe.order_index`
-    const names = new Map<string, { name: string; slug: string | null }>()
-    for (const e of ex) names.set(e.exercise_id as string, { name: e.name_ru as string, slug: e.slug as string | null })
+    const names = new Map<string, { name: string; slug: string | null; note: string | null; repsUnit: string }>()
+    for (const e of ex) names.set(e.exercise_id as string, { name: e.name_ru as string, slug: e.slug as string | null, note: loadNote(e.load_mode as string, e.equipment as string | null), repsUnit: e.reps_unit as string })
     return {
       name: p.name as string,
       notes: p.notes as string | null,
@@ -109,7 +109,7 @@ export function coachData(sql: Sql, userId: string) {
       order by s.date, s.started_at`
     const ids = sessions.map((s) => s.id)
     const sets = ids.length ? await sql`select st.weight_kg, st.reps, st.rir, st.type, st.is_pr, se.session_id, se.order_index,
-        e.id as exercise_id, e.name_ru, e.primary_muscles
+        e.id as exercise_id, e.name_ru, e.primary_muscles, e.load_mode, e.equipment, e.reps_unit
       from public.sets st
       join public.session_exercises se on se.id = st.session_exercise_id
       join public.exercises e on e.id = st.exercise_id
@@ -151,6 +151,8 @@ export function coachData(sql: Sql, userId: string) {
             position: j + 1, exercise_id: e.exercise, slug: snap.names.get(e.exercise)?.slug ?? null,
             name: snap.names.get(e.exercise)?.name, sets: e.sets, rep_min: e.repMin, rep_max: e.repMax, rir: e.rir,
             rest_sec: e.restSec, cautious: e.cautious, superset: e.supersetGroup, notes: e.notes,
+            ...(snap.names.get(e.exercise)?.note ? { weight_note: snap.names.get(e.exercise)!.note } : {}),
+            ...(snap.names.get(e.exercise)?.repsUnit === 'sec' ? { reps_unit: 'seconds' } : {}),
           })),
         })),
       }
@@ -173,10 +175,11 @@ export function coachData(sql: Sql, userId: string) {
       const { sessions, sets } = await sessionsBetween(r.from, r.to)
       return sessions.map((s) => {
         const own = sets.filter((x) => x.session_id === s.id)
-        const byEx = new Map<string, { exercise_id: string; name: string; sets: unknown[] }>()
+        const byEx = new Map<string, { exercise_id: string; name: string; weight_note?: string; sets: unknown[] }>()
         for (const x of own) {
           const k = x.exercise_id as string
-          if (!byEx.has(k)) byEx.set(k, { exercise_id: k, name: x.name_ru as string, sets: [] })
+          const note = loadNote(x.load_mode as string, x.equipment as string | null)
+          if (!byEx.has(k)) byEx.set(k, { exercise_id: k, name: x.name_ru as string, ...(note ? { weight_note: note } : {}), sets: [] })
           byEx.get(k)!.sets.push({ weight_kg: num(x.weight_kg), reps: x.reps, rir: x.rir, type: x.type, e1rm_kg: x.type === 'warmup' ? null : epley(Number(x.weight_kg), x.reps as number, x.rir as number | null), pr: x.is_pr || undefined })
         }
         return {
@@ -225,7 +228,7 @@ export function coachData(sql: Sql, userId: string) {
       for (const s of sets) {
         if (s.type === 'warmup') continue
         workSets++
-        tonnage += Number(s.weight_kg) * (s.reps as number)
+        tonnage += Number(s.weight_kg) * (s.reps as number) * loadFactor(s.load_mode as string)
         for (const g of new Set((s.primary_muscles as string[]).map((m) => MUSCLE_GROUP[m]).filter(Boolean))) volume[g] += 1
       }
       const [planned] = await sql`select count(*)::int as n from public.calendar_events
@@ -295,7 +298,8 @@ export function coachData(sql: Sql, userId: string) {
       const problems: string[] = []
       for (const [i, c] of proposal.changes.entries()) {
         if (findDay(snap, c.day) < 0) problems.push(`changes[${i}].day: нет дня «${c.day}», дней ${snap.days.length}.`)
-        for (const ref of [('exercise' in c ? c.exercise : null), (c.op === 'replace_exercise' ? c.with : null)]) {
+        const refs = [('exercise' in c ? c.exercise : null), (c.op === 'replace_exercise' ? c.with : null), ...(c.op === 'replace_day' ? c.exercises.map((e) => e.exercise) : [])]
+        for (const ref of refs) {
           if (ref && !(await resolveExercise(ref))) problems.push(`changes[${i}]: упражнение «${ref}» не найдено, возьми exercise_id из get_program или справочника.`)
         }
       }

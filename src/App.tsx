@@ -31,6 +31,7 @@ const ProgramEditor = lazy(() => import('./screens/program/ProgramEditor').then(
 const VersionsScreen = lazy(() => import('./screens/program/VersionsScreen').then((m) => ({ default: m.VersionsScreen })))
 const WeekTemplateScreen = lazy(() => import('./screens/program/WeekTemplateScreen').then((m) => ({ default: m.WeekTemplateScreen })))
 const CoachScreen = lazy(() => import('./screens/coach/CoachScreen').then((m) => ({ default: m.CoachScreen })))
+const ConnectScreen = lazy(() => import('./screens/coach/ConnectScreen').then((m) => ({ default: m.ConnectScreen })))
 const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ default: m.Onboarding })))
 const ProgressScreen = lazy(() => import('./screens/progress/ProgressScreen').then((m) => ({ default: m.ProgressScreen })))
 const ProfileScreen = lazy(() => import('./screens/Profile').then((m) => ({ default: m.ProfileScreen })))
@@ -80,6 +81,15 @@ export default function App() {
   }, [])
 
   if (!user) return <Loading />
+
+  // страница согласия OAuth открывается из Grok — без экрана установки, входа и мастера
+  if (location.pathname.startsWith('/connect')) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <ConnectScreen />
+      </Suspense>
+    )
+  }
 
   const needLogin = isCloudConfigured && user.local && !skipLogin
   if (needLogin && location.pathname !== '/login') return <LoginScreen onContinueLocal={() => setSkipLogin(true)} />

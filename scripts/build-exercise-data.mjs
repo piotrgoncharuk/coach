@@ -13,6 +13,8 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// классификация веса — общая с приложением (Node импортирует .ts напрямую)
+import { classifyLoad } from '../src/domain/load.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const UPSTREAM_SHA = 'f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5'
@@ -74,14 +76,27 @@ export async function buildExerciseData() {
       imageEnd: e.images[1] ? `exercise-img/${e.id}/1.webp` : null,
       defaultRestSec: defaultRest(e),
       cautiousDefault: CAUTIOUS.has(e.id),
+      ...classifyLoad(e.id, e.equipment ?? 'other'),
     }
   })
+
+  // свои упражнения справочника, которых нет в открытой базе (баланс, серф)
+  const extra = JSON.parse(await readFile(resolve(root, 'data/exercises-extra.json'), 'utf8'))
+  for (const e of extra) {
+    rows.push({
+      id: exerciseUuid(e.id), slug: e.id, nameRu: e.nameRu, nameEn: e.nameEn, primaryMuscles: e.primaryMuscles,
+      secondaryMuscles: e.secondaryMuscles, equipment: e.equipment, level: e.level, force: e.force, mechanic: e.mechanic,
+      category: e.category, instructionsRu: e.instructionsRu, instructionsEn: [], cuesRu: e.cuesRu, mistakesRu: e.mistakesRu,
+      imageStart: null, imageEnd: null, defaultRestSec: e.defaultRestSec, cautiousDefault: false,
+      ...classifyLoad(e.id, e.equipment),
+    })
+  }
 
   const payload = JSON.stringify({ source: `yuhonas/free-exercise-db@${UPSTREAM_SHA}`, rows })
   const version = createHash('sha1').update(payload).digest('hex').slice(0, 12)
   await mkdir(resolve(root, 'public/data'), { recursive: true })
   await writeFile(resolve(root, 'public/data/exercises.json'), JSON.stringify({ version, source: `yuhonas/free-exercise-db@${UPSTREAM_SHA}`, rows }))
-  return { version, count: rows.length, detailed: Object.keys(details).length }
+  return { version, count: rows.length, detailed: Object.keys(details).length + extra.length }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

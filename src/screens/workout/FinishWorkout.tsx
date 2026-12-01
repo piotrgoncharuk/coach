@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { fmtKg, summarizeSession, MUSCLE_GROUP_RU, MUSCLE_GROUPS, RECORD_RU } from '../../domain'
+import { fmtKg, loadMultiplier, summarizeSession, MUSCLE_GROUP_RU, MUSCLE_GROUPS, RECORD_RU } from '../../domain'
 import { db } from '../../lib/db'
 import { alive, finishSession, toPerformed } from '../../lib/workout'
 import { Badge, Button, Card, Skeleton } from '../../ui/components'
@@ -26,7 +26,7 @@ export function FinishWorkout() {
   if (w === null) return <Navigate to="/" replace />
 
   const primary = Object.fromEntries([...w.catalog.values()].map((e) => [e.id, e.primaryMuscles]))
-  const sum = summarizeSession(w.sets.map(toPerformed), primary, w.session.startedAt, new Date().toISOString())
+  const sum = summarizeSession(w.sets.map(toPerformed), primary, w.session.startedAt, new Date().toISOString(), (id) => loadMultiplier(w.catalog.get(id)?.loadMode))
 
   async function save() {
     setBusy(true)
