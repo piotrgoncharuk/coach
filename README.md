@@ -75,6 +75,12 @@ Pages отдают проект из подкаталога `/coach/`, поэт�
 
 Файл `.env` в корне (пример — `.env.example`). В репозитории секретов нет и быть не должно.
 
+Публичные параметры рабочего проекта лежат в `.env.production` (Vite читает его только при
+сборке): адрес `https://iacgkqjgrjysemwvjdum.supabase.co` и publishable-ключ. Секретный ключ,
+`service_role` и личный токен Supabase (`sbp_…`) в репозиторий не попадают.
+Чтобы собрать локально без облака (например, для E2E), задайте пустые значения:
+`VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run build`.
+
 | Переменная | Где | Зачем |
 |---|---|---|
 | `VITE_SUPABASE_URL` | клиент | адрес проекта Supabase |
@@ -268,7 +274,7 @@ supabase db push                                   # миграции из supab
 supabase functions deploy mcp --no-verify-jwt      # своя авторизация токеном, не JWT
 ```
 
-Адрес сервера: `https://<ref>.supabase.co/functions/v1/mcp`. В Grok — удалённый MCP-сервер
+Адрес сервера: `https://iacgkqjgrjysemwvjdum.supabase.co/functions/v1/mcp`. В Grok — удалённый MCP-сервер
 с этим адресом и заголовком `Authorization: Bearer <токен из приложения>`.
 
 ### Проверки сервера
