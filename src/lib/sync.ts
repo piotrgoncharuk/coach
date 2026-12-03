@@ -193,9 +193,17 @@ export async function pull(remote: RemoteClient): Promise<{ applied: number }> {
 // ─── полный цикл ────────────────────────────────────────────────────────────
 let running: Promise<SyncStatus> | null = null
 
+async function signedInClient(): Promise<SupabaseClient | null> {
+  const client = await getSupabase()
+  if (!client) return null
+  const { data } = await client.auth.getSession()
+  return data.session ? client : null
+}
+
 /** Отправить своё, забрать чужое. Два одновременных вызова не мешают друг другу. */
 export async function syncNow(remoteArg?: RemoteClient | null): Promise<SyncStatus> {
-  const remote = remoteArg === undefined ? supabaseRemote(await getSupabase()) : remoteArg
+  // без входа сервер всё равно откажет (RLS), поэтому правки просто копятся в очереди
+  const remote = remoteArg === undefined ? supabaseRemote(await signedInClient()) : remoteArg
   if (!remote) {
     patchStatus({ state: 'local-only', pending: await db.outbox.count() })
     return status
