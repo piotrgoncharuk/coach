@@ -88,6 +88,7 @@ export async function verifyLogin(email: string, raw: string): Promise<{ error: 
   if (!supabase) return { error: 'Синхронизация не настроена: нет переменных окружения.' }
   const input = parseLoginInput(raw)
   if (!input) return { error: 'Не похоже на код или ссылку из письма.' }
+  if (input.kind === 'code' && !email.includes('@')) return { error: 'Для входа по коду вернись назад и введи почту.' }
   const { error } =
     input.kind === 'code'
       ? await supabase.auth.verifyOtp({ email: email.trim(), token: input.code, type: 'email' })

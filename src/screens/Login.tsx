@@ -16,8 +16,13 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
     setError(null)
     const res = await signInWithEmail(email)
     setBusy(false)
-    if (res.error) setError(res.error)
-    else {
+    if (res.error) {
+      setError(
+        /rate limit|rate exceeded/i.test(res.error)
+          ? 'Лимит писем исчерпан, новое можно запросить примерно через час. Если код или ссылка уже есть — нажми «У меня уже есть код или ссылка».'
+          : res.error,
+      )
+    } else {
       setCode('')
       setSent(true)
     }
@@ -57,9 +62,10 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
         </Card>
       ) : sent ? (
         <Card>
-          <h2 className="font-semibold">Письмо отправлено</h2>
+          <h2 className="font-semibold">Вход по коду или ссылке</h2>
           <p className="mt-1 text-sm text-fg-2">
-            Письмо ушло на {email.trim()}. Вставь сюда код из него — или саму ссылку: нажми
+            {email.includes('@') ? `Письмо ушло на ${email.trim()}. ` : ''}Вставь сюда код из
+            письма — или саму ссылку: нажми
             и подержи кнопку входа в письме, «Скопировать ссылку», и вставь. Открывать ссылку не
             нужно: на iPhone она откроется в Safari, а не в приложении.
           </p>
@@ -92,7 +98,7 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
               setSent(false)
             }}
           >
-            Отправить ещё раз
+            Назад к почте
           </Button>
         </Card>
       ) : (
@@ -115,6 +121,16 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
             onClick={() => void submit()}
           >
             {busy ? 'Отправляю…' : 'Прислать код для входа'}
+          </Button>
+          <Button
+            className="mt-3 w-full"
+            onClick={() => {
+              setError(null)
+              setCode('')
+              setSent(true)
+            }}
+          >
+            У меня уже есть код или ссылка
           </Button>
           <button onClick={onContinueLocal} className="mt-3 min-h-touch w-full text-sm text-fg-3">
             Продолжить без аккаунта
