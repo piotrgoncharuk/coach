@@ -47,7 +47,20 @@ function Loading() {
   )
 }
 
+/**
+ * Полоска обновления нужна на любом экране: на экране входа старая версия иначе
+ * так и осталась бы в телефоне — без входа до основных экранов не добраться.
+ */
 export default function App() {
+  return (
+    <>
+      <AppScreens />
+      <UpdatePrompt />
+    </>
+  )
+}
+
+function AppScreens() {
   const location = useLocation()
   const [user, setUser] = useState<AuthUser | null>(null)
   const [skipLogin, setSkipLogin] = useState(false)
@@ -145,7 +158,6 @@ export default function App() {
         </Routes>
       </Suspense>
       {!hideNav && <BottomNav />}
-      <UpdatePrompt />
     </>
   )
 }
