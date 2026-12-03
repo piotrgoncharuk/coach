@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Button, Card, Field } from '../ui/components'
-import { signInWithEmail } from '../lib/auth'
+import { signInWithEmail, verifyLogin } from '../lib/auth'
 import { isCloudConfigured } from '../lib/supabase'
+import { parseLoginInput } from '../domain/loginInput'
 
 export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }) {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
 
   async function submit() {
     setBusy(true)
@@ -15,8 +17,22 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
     const res = await signInWithEmail(email)
     setBusy(false)
     if (res.error) setError(res.error)
-    else setSent(true)
+    else {
+      setCode('')
+      setSent(true)
+    }
   }
+
+  async function confirm() {
+    setBusy(true)
+    setError(null)
+    const res = await verifyLogin(email, code)
+    setBusy(false)
+    // при успехе экран сменится сам: приложение узнает о входе
+    if (res.error) setError(res.error)
+  }
+
+  const ready = parseLoginInput(code) !== null
 
   return (
     <div className="pt-safe pb-safe px-safe flex min-h-dvh flex-col justify-center gap-4">
@@ -43,9 +59,39 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
         <Card>
           <h2 className="font-semibold">Письмо отправлено</h2>
           <p className="mt-1 text-sm text-fg-2">
-            Открой ссылку из письма на этом же устройстве. Пароля нет — ссылка и есть вход.
+            Письмо ушло на {email.trim()}. Вставь сюда код из него — или саму ссылку: нажми
+            и подержи кнопку входа в письме, «Скопировать ссылку», и вставь. Открывать ссылку не
+            нужно: на iPhone она откроется в Safari, а не в приложении.
           </p>
-          <Button className="mt-4 w-full" onClick={() => setSent(false)}>
+          <div className="mt-3">
+            <Field
+              label="Код или ссылка из письма"
+              autoComplete="one-time-code"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="Код или ссылка"
+              value={code}
+              onChange={(e) => setCode(e.currentTarget.value)}
+            />
+          </div>
+          {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+          <Button
+            variant="primary"
+            size="action"
+            className="mt-4"
+            disabled={busy || !ready}
+            onClick={() => void confirm()}
+          >
+            {busy ? 'Проверяю…' : 'Войти'}
+          </Button>
+          <Button
+            className="mt-3 w-full"
+            onClick={() => {
+              setError(null)
+              setSent(false)
+            }}
+          >
             Отправить ещё раз
           </Button>
         </Card>
@@ -68,7 +114,7 @@ export function LoginScreen({ onContinueLocal }: { onContinueLocal: () => void }
             disabled={busy || !email.includes('@')}
             onClick={() => void submit()}
           >
-            {busy ? 'Отправляю…' : 'Прислать ссылку для входа'}
+            {busy ? 'Отправляю…' : 'Прислать код для входа'}
           </Button>
           <button onClick={onContinueLocal} className="mt-3 min-h-touch w-full text-sm text-fg-3">
             Продолжить без аккаунта

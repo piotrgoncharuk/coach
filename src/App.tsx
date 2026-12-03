@@ -8,7 +8,7 @@ import { LoginScreen } from './screens/Login'
 import { InstallScreen } from './screens/Install'
 import { isIos, isStandalone } from './lib/platform'
 import { ensureProfile, initAuth, onAuthChange, type AuthUser } from './lib/auth'
-import { startAutoSync } from './lib/sync'
+import { startAutoSync, syncNow } from './lib/sync'
 import { initTheme } from './lib/theme'
 import { META, getMeta, setMeta } from './lib/db'
 import { isCloudConfigured } from './lib/supabase'
@@ -73,6 +73,8 @@ export default function App() {
     const off = onAuthChange((u) => {
       setUser(u)
       void ensureProfile(u.id)
+      // после входа накопленное на устройстве сразу уходит на сервер
+      if (!u.local) void syncNow()
     })
     return () => {
       off()

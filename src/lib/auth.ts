@@ -1,3 +1,4 @@
+import { parseLoginInput } from '../domain/loginInput'
 import { db, META, setMeta, SYNC_TABLES } from './db'
 import { LOCAL_USER_ID, newId } from './ids'
 import { currentUserId, setCurrentUserId } from './repo'
@@ -71,9 +72,31 @@ export async function signInWithEmail(email: string): Promise<{ error: string | 
   if (!supabase) return { error: 'Синхронизация не настроена: нет переменных окружения.' }
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
-    options: { emailRedirectTo: window.location.origin },
+    // ссылка из письма должна вернуть в приложение (/coach/), а не на корень сайта
+    options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
   })
   return { error: error ? error.message : null }
+}
+
+/**
+ * Вход по коду или по ссылке из письма, вставленным прямо в приложение.
+ * На iPhone приложение с экрана «Домой» хранит данные отдельно от Safari,
+ * а ссылка из почты открывает Safari — поэтому вход завершается здесь.
+ */
+export async function verifyLogin(email: string, raw: string): Promise<{ error: string | null }> {
+  const supabase = await getSupabase()
+  if (!supabase) return { error: 'Синхронизация не настроена: нет переменных окружения.' }
+  const input = parseLoginInput(raw)
+  if (!input) return { error: 'Не похоже на код или ссылку из письма.' }
+  const { error } =
+    input.kind === 'code'
+      ? await supabase.auth.verifyOtp({ email: email.trim(), token: input.code, type: 'email' })
+      : await supabase.auth.verifyOtp({ token_hash: input.tokenHash, type: input.type })
+  if (!error) return { error: null }
+  if (/expired|invalid|not found/i.test(error.message)) {
+    return { error: 'Код или ссылка уже использованы либо устарели. Запроси новое письмо.' }
+  }
+  return { error: error.message }
 }
 
 /**
